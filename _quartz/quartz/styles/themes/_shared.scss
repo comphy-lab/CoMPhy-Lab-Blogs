@@ -65,7 +65,10 @@
   --c-accent-teal: #6ac2bd;
   --c-accent-teal-fg: #0f1c1b;
   --c-accent-teal-hover: #88d2ce;
-  --c-accent-coral-text: var(--c-accent-coral);
+  // Coral as text in dark mode: the fill's hue lifted until it clears WCAG AA
+  // (>= 6.0:1 on every dark surface). The fill itself is unchanged.
+  // Source: comphy-lab/comphy-design-system d94af97.
+  --c-accent-coral-text: #ff6714;
   --c-eyebrow: #c09bc4;
   --c-link: #8fb8ff;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
