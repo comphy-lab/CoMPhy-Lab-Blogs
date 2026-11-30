@@ -7,7 +7,11 @@ import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 // Restores spawned here must never read, write or prune a real plugin cache.
-const { QUARTZ_PLUGIN_CACHE_DIR: _cacheDir, ...uncachedEnv } = process.env
+const {
+  QUARTZ_PLUGIN_CACHE_DIR: _cacheDir,
+  QUARTZ_PLUGIN_CACHE_READONLY: _cacheReadOnly,
+  ...uncachedEnv
+} = process.env
 
 function verifyRestoreRepair({ rootExport, prebuilt = false }) {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "quartz-plugin-restore-"))

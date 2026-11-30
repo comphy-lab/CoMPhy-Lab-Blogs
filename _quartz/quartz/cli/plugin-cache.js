@@ -140,7 +140,12 @@ export function restoreCachedPlugin({ cacheDir, key, pluginDir, validate, writab
     return { hit: true }
   } catch (error) {
     // A corrupt or stale entry is dropped so the rebuilt plugin replaces it.
-    if (writable) discard(cacheDir, key)
+    // Dropping it is best effort: a miss must still fall back to clone and build.
+    if (writable) {
+      try {
+        discard(cacheDir, key)
+      } catch {}
+    }
     return { hit: false, reason: error.message }
   } finally {
     fs.rmSync(staging, { recursive: true, force: true })

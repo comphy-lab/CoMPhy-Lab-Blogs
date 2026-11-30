@@ -1072,9 +1072,14 @@ export async function handlePluginRestore() {
     // prune or link step failed is never saved, even if its entries exist.
     let summary = "read-only"
     if (cacheWritable && failed === 0) {
-      const { saved, bytes } = await saveBuiltPlugins(cacheDir, builtToCache, buildConcurrency)
-      const pruned = prunePluginCache(cacheDir, cacheKeys.values())
-      summary = `${saved} saved (${(bytes / 1048576).toFixed(0)} MiB), ${pruned} pruned`
+      // Cache upkeep is best effort; it never fails a restore that succeeded.
+      try {
+        const { saved, bytes } = await saveBuiltPlugins(cacheDir, builtToCache, buildConcurrency)
+        const pruned = prunePluginCache(cacheDir, cacheKeys.values())
+        summary = `${saved} saved (${(bytes / 1048576).toFixed(0)} MiB), ${pruned} pruned`
+      } catch (error) {
+        summary = `upkeep failed (${error.message})`
+      }
     } else if (cacheWritable) {
       summary = "not saved after a failure"
     }
