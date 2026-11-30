@@ -16,10 +16,13 @@ npm run plugins:restore   # installs the pinned community plugins
 npm run build
 ```
 
-The production gate is `npm run build:cloudflare` after `npm ci`. It performs
-the plugin restore, type check, unit tests, site build, local-preview PDF
-generation, and full browser suite before returning an artifact to Workers
-Builds. See [publishing](../docs/publishing.md).
+The full gate is `npm run build:cloudflare` after `npm ci`. It performs the
+plugin restore, type check, unit tests, site build, local-preview PDF
+generation, and full browser suite. GitHub Actions runs it on every push and
+pull request. Workers Builds runs `npm run build:deploy`, which produces the
+same `public/` output (pages, PDFs, download links and build receipt) and
+keeps the type check and unit tests, but leaves the browser suite to GitHub
+Actions. See [publishing](../docs/publishing.md).
 
 Only pages with `publish: true` are emitted. Non-Markdown files under the
 vault (images, PDFs, favicon) are copied as-is, so existing media URLs keep
@@ -75,7 +78,7 @@ The **Blog site** GitHub Actions workflow verifies every push and pull request,
 including feature branches, and uploads the browser report and generated site
 as review artifacts. It does not deploy. Native Cloudflare Workers Builds is
 the sole production publisher from `main`; its build command is
-`npm run build:cloudflare`, with `_quartz` as root and `public` as the static
+`npm run build:deploy`, with `_quartz` as root and `public` as the static
 asset directory. The domain is managed in Cloudflare rather than this file.
 The build command does not deploy directly.
 The separate `npm run deploy` command checks that the generated build receipt,
@@ -83,8 +86,9 @@ clean checkout and freshly read `origin/main` all name the same commit before
 it invokes pinned Wrangler. See [publishing](../docs/publishing.md).
 
 The existing checked-in `_Media/PDF/` files remain in the source repository.
-The build regenerates PDFs from local Quartz pages into `public/_Media/PDF/`,
-refreshes the preview, and checks links and PDF bytes in the browser suite.
+Both build commands regenerate PDFs from local Quartz pages into
+`public/_Media/PDF/`; the full gate then refreshes the preview and checks links
+and PDF bytes in the browser suite.
 The former Obsidian Publish wrapper fails closed. See
 [publishing](../docs/publishing.md) for the current publication and PDF
 contract.

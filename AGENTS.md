@@ -132,7 +132,7 @@ browser-header changes.
 
 ### PDF copies
 
-- During `build:cloudflare`, `_quartz/scripts/build-pdfs.mjs` copies fresh,
+- During either build command, `_quartz/scripts/build-pdfs.mjs` copies fresh,
   integrity-checked lecture and talk PDFs from `_quartz/tex-pdfs/` to generated
   `public/_Media/PDF/`. Missing/stale TeX output warns and falls back to browser
   rendering. Production never runs or downloads TeX. Blog and
@@ -142,8 +142,9 @@ browser-header changes.
 - Blog PDF paths remain `_Media/PDF/<Markdown-filename>.pdf` for compatibility.
   Other sections mirror their vault path under `_Media/PDF/`, preventing
   collisions between nested pages with the same filename.
-- The build restarts Wrangler after PDF generation so the final browser gate
-  verifies refreshed HTML, PDF links and PDF bytes. Checked-in PDF copies are
+- `build:cloudflare` restarts Wrangler after PDF generation so the final
+  browser gate verifies refreshed HTML, PDF links and PDF bytes;
+  `build:deploy` does neither and leaves that gate to the Blog site workflow. Checked-in PDF copies are
   retained as source assets, but the selected build output is deployed. Keep
   TeX source PDFs separate from `_Media/PDF/` to avoid asset-copy collisions.
   Every lecture depth is supported; do not hard-code course/year directories.
