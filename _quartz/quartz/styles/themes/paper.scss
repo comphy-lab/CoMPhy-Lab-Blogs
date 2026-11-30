@@ -274,3 +274,12 @@ li.section-li {
 footer {
   margin-bottom: 2rem;
 }
+
+// Bold body text is coral, as in comphy-design-system (`strong` uses
+// --c-accent-coral-text). Quartz base.scss sets `.page article p > strong`
+// to var(--dark), which outranks `article p > strong`. Repeat that exact
+// selector so this rule wins on source order. The `article p > strong` rule
+// above still colours popover previews, which sit outside `.page`.
+.page article p > strong {
+  color: var(--c-accent-coral-text);
+}
