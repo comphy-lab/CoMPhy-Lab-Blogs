@@ -4,6 +4,7 @@ import { execFileSync, spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
+import { homedir } from "node:os"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -26,6 +27,14 @@ for (const arg of cliArgs) {
 }
 const deployOnly = cliArgs.includes("--deploy-only")
 const buildName = deployOnly ? "build:deploy" : "build:cloudflare"
+// Built plugins are cached per pinned commit. Workers Builds' build cache keeps
+// only the npm cache directory between builds, so the archives live inside it;
+// QUARTZ_PLUGIN_CACHE_DIR overrides the location (the GitHub workflow points it
+// at a directory of its own) and an empty value disables the cache.
+const pluginCacheDir =
+  process.env.QUARTZ_PLUGIN_CACHE_DIR ??
+  resolve(process.env.npm_config_cache || resolve(homedir(), ".npm"), "_quartz-plugin-builds")
+const { QUARTZ_PLUGIN_CACHE_DIR: _ignoredCacheDir, ...uncachedEnv } = process.env
 let activeChild
 let preview
 let previewError
@@ -209,13 +218,22 @@ try {
     ],
     browserEnv,
   )
-  await run("restore locked Quartz plugins", npm, ["run", "plugins:restore"])
+  await run("restore locked Quartz plugins", npm, ["run", "plugins:restore"], {
+    ...uncachedEnv,
+    ...(pluginCacheDir ? { QUARTZ_PLUGIN_CACHE_DIR: pluginCacheDir } : {}),
+    // Workers Builds shares one cache across branches; only the production
+    // branch writes it, so a branch build cannot plant a plugin for main.
+    ...(process.env.WORKERS_CI && process.env.WORKERS_CI_BRANCH !== "main"
+      ? { QUARTZ_PLUGIN_CACHE_READONLY: "1" }
+      : {}),
+  })
   await run("check TypeScript without incremental cache", bin("tsc"), [
     "--noEmit",
     "--incremental",
     "false",
   ])
-  await run("run unit tests", npm, ["test"])
+  // Test fixtures restore throwaway plugins; keep them out of the real cache.
+  await run("run unit tests", npm, ["test"], uncachedEnv)
   await run("build Quartz site", npm, ["run", "build"])
   await writeBuildInfo()
 
