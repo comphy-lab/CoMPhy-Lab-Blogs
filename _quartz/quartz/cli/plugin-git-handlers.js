@@ -1,8 +1,17 @@
 import fs from "fs"
 import path from "path"
 import { execSync, execFileSync } from "child_process"
+import { fileURLToPath } from "url"
 import { styleText } from "util"
 import { buildPluginsInParallel, pluginBuildConcurrency } from "./plugin-build-pool.js"
+import {
+  pluginCacheDir,
+  pluginCacheKey,
+  pluginCacheWritable,
+  prunePluginCache,
+  restoreCachedPlugin,
+  saveCachedPlugin,
+} from "./plugin-cache.js"
 import {
   readPluginsJson,
   writePluginsJson,
@@ -839,6 +848,61 @@ function cloneLockedCommit(entry, pluginDir) {
   }
 }
 
+/**
+ * Replace the peer links a cached build carries with links to the plugins
+ * present now. Only linkPeerPlugins makes symlinks in this scope; installed
+ * packages there are real directories and stay.
+ */
+function relinkPeerPlugins(pluginDir) {
+  const scopeDir = path.join(pluginDir, "node_modules", "@quartz-community")
+  if (fs.existsSync(scopeDir)) {
+    for (const entry of fs.readdirSync(scopeDir)) {
+      const linkPath = path.join(scopeDir, entry)
+      if (fs.lstatSync(linkPath).isSymbolicLink()) fs.unlinkSync(linkPath)
+    }
+  }
+  linkPeerPlugins(pluginDir)
+}
+
+/** Restored plugin is at the pinned commit with every declared entry built. */
+function isBuiltAtCommit(pluginDir, commit) {
+  try {
+    return getGitCommit(pluginDir) === commit && !needsBuild(pluginDir)
+  } catch {
+    return false
+  }
+}
+
+// The build cache key covers the code that builds, links and validates plugin
+// directories, so changing any of it invalidates every cached build.
+function buildRecipe() {
+  const cliDir = path.dirname(fileURLToPath(import.meta.url))
+  return ["plugin-git-handlers.js", "plugin-build-worker.js", "plugin-cache.js"]
+    .map((file) => fs.readFileSync(path.join(cliDir, file), "utf8"))
+    .join("\n")
+}
+
+async function saveBuiltPlugins(cacheDir, plugins, concurrency) {
+  let saved = 0
+  let bytes = 0
+  let next = 0
+  async function run() {
+    while (next < plugins.length) {
+      const { name, key, pluginDir, commit } = plugins[next++]
+      if (!isBuiltAtCommit(pluginDir, commit)) continue
+      const result = await saveCachedPlugin({ cacheDir, key, pluginDir })
+      if (result instanceof Error) {
+        console.log(styleText("yellow", `⚠ ${name}: build not cached (${result.message})`))
+      } else {
+        saved++
+        bytes += result
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, plugins.length) }, () => run()))
+  return { saved, bytes }
+}
+
 export async function handlePluginRestore() {
   const lockfile = readLockfile()
   if (!lockfile) {
@@ -860,6 +924,29 @@ export async function handlePluginRestore() {
   let installed = 0
   let failed = 0
   const restoredPlugins = []
+  // Built-plugin cache (QUARTZ_PLUGIN_CACHE_DIR): one archive per pinned plugin.
+  const cacheDir = pluginCacheDir()
+  const cacheWritable = pluginCacheWritable()
+  const cacheKeys = new Map()
+  const cachedPlugins = []
+  const cloned = new Map()
+  if (cacheDir) {
+    // Interrupted restores can leave staging directories behind.
+    for (const entry of fs.readdirSync(pluginsDir)) {
+      if (entry.startsWith(".cache-restore-")) {
+        fs.rmSync(path.join(pluginsDir, entry), { recursive: true, force: true })
+      }
+    }
+    const recipe = buildRecipe()
+    for (const [name, entry] of Object.entries(lockfile.plugins)) {
+      if (entry.commit === "local") continue
+      try {
+        cacheKeys.set(name, pluginCacheKey(name, entry, { buildRecipe: recipe }))
+      } catch {
+        // Unpinned or unsafe entries are never cached; restore reports them below.
+      }
+    }
+  }
 
   for (const [name, entry] of Object.entries(lockfile.plugins)) {
     const pluginDir = path.join(pluginsDir, name)
@@ -901,6 +988,26 @@ export async function handlePluginRestore() {
       continue
     }
 
+    const cacheKey = cacheKeys.get(name)
+    if (cacheKey) {
+      const cached = restoreCachedPlugin({
+        cacheDir,
+        key: cacheKey,
+        pluginDir,
+        validate: (dir) => isBuiltAtCommit(dir, entry.commit),
+        writable: cacheWritable,
+      })
+      if (cached.hit) {
+        console.log(styleText("green", `✓ ${name} restored from build cache`))
+        cachedPlugins.push({ name, pluginDir })
+        installed++
+        continue
+      }
+      if (cached.reason) {
+        console.log(styleText("yellow", `⚠ ${name}: cached build rejected (${cached.reason})`))
+      }
+    }
+
     try {
       console.log(
         styleText("cyan", `→ ${name}: cloning ${entry.resolved}@${entry.commit.slice(0, 7)}...`),
@@ -909,6 +1016,7 @@ export async function handlePluginRestore() {
       cloneLockedCommit(entry, pluginDir)
       console.log(styleText("green", `✓ ${name} restored`))
       restoredPlugins.push({ name, pluginDir })
+      if (cacheKey) cloned.set(name, { name, key: cacheKey, pluginDir, commit: entry.commit })
       installed++
     } catch {
       console.log(styleText("red", `✗ ${name}: failed to restore`))
@@ -916,6 +1024,7 @@ export async function handlePluginRestore() {
     }
   }
 
+  const builtToCache = []
   if (restoredPlugins.length > 0) {
     console.log()
     console.log(styleText("cyan", "→ Building restored plugins..."))
@@ -937,9 +1046,44 @@ export async function handlePluginRestore() {
         installed--
       } else {
         console.log(styleText("green", `  ✓ ${name} built`))
+        if (cloned.has(name)) builtToCache.push(cloned.get(name))
       }
     }
+  }
+
+  // Cached builds carry the peer links made when they were built; refresh them
+  // against the plugins present now that every sibling is in place.
+  for (const { name, pluginDir } of cachedPlugins) {
+    try {
+      relinkPeerPlugins(pluginDir)
+    } catch {
+      console.log(styleText("red", `✗ ${name}: failed to link peer plugins`))
+      failed++
+      installed--
+    }
+  }
+
+  if (restoredPlugins.length > 0 || cachedPlugins.length > 0) {
     await regeneratePluginIndex()
+  }
+
+  if (cacheDir) {
+    // Cache only a complete, successful restore: a plugin whose install, build,
+    // prune or link step failed is never saved, even if its entries exist.
+    let summary = "read-only"
+    if (cacheWritable && failed === 0) {
+      const { saved, bytes } = await saveBuiltPlugins(cacheDir, builtToCache, buildConcurrency)
+      const pruned = prunePluginCache(cacheDir, cacheKeys.values())
+      summary = `${saved} saved (${(bytes / 1048576).toFixed(0)} MiB), ${pruned} pruned`
+    } else if (cacheWritable) {
+      summary = "not saved after a failure"
+    }
+    console.log(
+      styleText(
+        "cyan",
+        `→ Plugin build cache: ${cachedPlugins.length} restored, ${cloned.size} rebuilt, ${summary} (${cacheDir})`,
+      ),
+    )
   }
 
   console.log()

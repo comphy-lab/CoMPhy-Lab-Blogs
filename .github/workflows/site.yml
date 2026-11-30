@@ -28,10 +28,19 @@ jobs:
           cache: npm
           cache-dependency-path: _quartz/package-lock.json
       - run: npm ci
+      # Built Quartz plugins, one archive per pinned commit (see
+      # quartz/cli/plugin-cache.js). A partial hit rebuilds only changed pins.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/quartz-plugin-builds
+          key: quartz-plugins-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('_quartz/quartz.lock.json', '_quartz/quartz/cli/plugin-git-handlers.js', '_quartz/quartz/cli/plugin-build-worker.js', '_quartz/quartz/cli/plugin-cache.js') }}
+          restore-keys: |
+            quartz-plugins-${{ runner.os }}-${{ runner.arch }}-node22-
       - name: Build and verify site, PDFs, and browser interactions
         run: npm run build:cloudflare
         env:
           PLAYWRIGHT_INSTALL_SYSTEM_DEPS: '1'
+          QUARTZ_PLUGIN_CACHE_DIR: ${{ runner.temp }}/quartz-plugin-builds
       - uses: actions/upload-artifact@v4
         if: always()
         with:
