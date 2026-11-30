@@ -60,7 +60,7 @@ images fail before compilation. GitHub Actions explicitly sets
 `PLAYWRIGHT_INSTALL_SYSTEM_DEPS=1` to install system dependencies on its runner.
 It starts the pinned local
 Wrangler preview on a free loopback port, renders PDFs from that preview into
-`public/_Media/PDF/`, and adds missing PDF links to generated HTML. It then
+`public/_Media/PDF/`, and adds missing PDF links to generated HTML. `build:cloudflare` then
 stops and restarts Wrangler on the same port so its asset snapshot contains
 the PDFs and updated pages before the full browser suite runs. It terminates
 its own preview process in a `finally` block. Any failed step exits nonzero.
