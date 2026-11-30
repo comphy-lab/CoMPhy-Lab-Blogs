@@ -15,6 +15,17 @@ const repoRoot = resolve(quartzRoot, "..")
 const bin = (name) => resolve(quartzRoot, "node_modules", ".bin", name)
 const npm = process.platform === "win32" ? "npm.cmd" : "npm"
 const isUnix = process.platform !== "win32"
+// --deploy-only is the Workers Builds command: it produces the same public/
+// output (pages, PDFs, download links, build receipt) and keeps the fast type
+// check and unit tests, but leaves the full browser suite to the Blog site
+// GitHub Actions workflow, which runs this script without the flag on every
+// push (main included) and pull request.
+const cliArgs = process.argv.slice(2)
+for (const arg of cliArgs) {
+  if (arg !== "--deploy-only") throw new Error(`Unknown option: ${arg}`)
+}
+const deployOnly = cliArgs.includes("--deploy-only")
+const buildName = deployOnly ? "build:deploy" : "build:cloudflare"
 let activeChild
 let preview
 let previewError
@@ -32,7 +43,7 @@ function stopChild(child, signal = "SIGTERM") {
 
 async function run(label, command, args, env = process.env) {
   if (interrupted) throw new Error("Build interrupted")
-  console.log(`\n[build:cloudflare] ${label}`)
+  console.log(`\n[${buildName}] ${label}`)
   const child = spawn(command, args, {
     cwd: quartzRoot,
     env,
@@ -117,7 +128,7 @@ async function startPreview(port) {
   const baseUrl = `http://127.0.0.1:${port}`
   previewError = undefined
   previewLog = []
-  console.log(`\n[build:cloudflare] starting Wrangler preview at ${baseUrl}`)
+  console.log(`\n[${buildName}] starting Wrangler preview at ${baseUrl}`)
   preview = spawn(bin("wrangler"), ["dev", "--ip", "127.0.0.1", "--port", String(port)], {
     cwd: quartzRoot,
     env: process.env,
@@ -164,7 +175,7 @@ process.once("SIGTERM", onSignal)
 
 try {
   if (process.cwd() !== quartzRoot) {
-    throw new Error(`Run from ${quartzRoot}: npm run build:cloudflare`)
+    throw new Error(`Run from ${quartzRoot}: npm run ${buildName}`)
   }
   for (const tool of ["tsc", "tsx", "playwright", "wrangler"]) {
     if (!existsSync(bin(tool))) throw new Error(`Missing ${tool}; run npm ci in _quartz first`)
@@ -172,7 +183,7 @@ try {
 
   const browserEnv = { ...process.env }
   if (process.env.WORKERS_CI) {
-    console.log("\n[build:cloudflare] prepare isolated Chromium system libraries")
+    console.log(`\n[${buildName}] prepare isolated Chromium system libraries`)
     Object.assign(browserEnv, await prepareBrowserRuntime())
   }
   await run(
@@ -181,6 +192,9 @@ try {
     [
       "install",
       ...(process.env.PLAYWRIGHT_INSTALL_SYSTEM_DEPS === "1" ? ["--with-deps"] : []),
+      // Headless launches use the headless shell; the full browser is only
+      // downloaded where the browser suite runs.
+      ...(deployOnly ? ["--only-shell"] : []),
       "chromium",
     ],
     browserEnv,
@@ -224,20 +238,32 @@ try {
         E2E_BASE_URL: baseUrl,
       },
     )
-    await closePreview()
-    await waitForPortRelease(port)
-    await startPreview(port)
-    await run("verify every route and interaction", npm, ["run", "test:e2e"], {
-      ...browserEnv,
-      E2E_BASE_URL: baseUrl,
-    })
+    if (!deployOnly) {
+      await closePreview()
+      await waitForPortRelease(port)
+      await startPreview(port)
+      await run("verify every route and interaction", npm, ["run", "test:e2e"], {
+        ...browserEnv,
+        E2E_BASE_URL: baseUrl,
+      })
+    }
   } catch (error) {
     console.error(previewLog.join(""))
     throw error
   }
-  console.log("\n[build:cloudflare] verified site is ready for Workers Builds upload")
+  if (deployOnly) {
+    for (const file of ["index.html", "404.html", "build-info.json"]) {
+      if (!existsSync(resolve(quartzRoot, "public", file)))
+        throw new Error(`Generated site is missing public/${file}`)
+    }
+    console.log(
+      "\n[build:deploy] site and PDFs built for Workers Builds upload; the browser suite runs in GitHub Actions",
+    )
+  } else {
+    console.log("\n[build:cloudflare] verified site is ready for Workers Builds upload")
+  }
 } catch (error) {
-  console.error(`[build:cloudflare] ${error.message}`)
+  console.error(`[${buildName}] ${error.message}`)
   process.exitCode = 1
 } finally {
   await closePreview()

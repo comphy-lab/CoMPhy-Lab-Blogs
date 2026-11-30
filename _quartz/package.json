@@ -20,6 +20,7 @@
     "profile": "0x -D prof ./quartz/bootstrap-cli.mjs build --concurrency=1",
     "build": "node quartz/bootstrap-cli.mjs build -d .. -o public",
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "build:deploy": "node scripts/build-cloudflare.mjs --deploy-only",
     "build:pdfs": "node scripts/build-pdfs.mjs",
     "build:tex-pdfs": "tsx scripts/build-tex-pdfs.ts",
     "test:e2e": "node scripts/e2e.mjs",

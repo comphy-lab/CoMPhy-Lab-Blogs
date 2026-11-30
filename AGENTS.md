@@ -132,7 +132,7 @@ browser-header changes.
 
 ### PDF copies
 
-- During `build:cloudflare`, `_quartz/scripts/build-pdfs.mjs` copies fresh,
+- During either build command, `_quartz/scripts/build-pdfs.mjs` copies fresh,
   integrity-checked lecture and talk PDFs from `_quartz/tex-pdfs/` to generated
   `public/_Media/PDF/`. Missing/stale TeX output warns and falls back to browser
   rendering. Production never runs or downloads TeX. Blog and

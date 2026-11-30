@@ -33,7 +33,7 @@ publish then typesets changed lecture notes and talks (see below), passes
 The `comphy-blogs` Cloudflare Worker serves Quartz's static assets. Configure
 native Cloudflare Workers Builds against this repository with Node 22, root
 directory `_quartz`, dependency installation `npm ci`, build command
-`npm run build:cloudflare`, and output directory `public` as declared by
+`npm run build:deploy`, and output directory `public` as declared by
 `wrangler.jsonc`. A push to `main` is the production build trigger. The Worker
 and its domain are Cloudflare configuration; repository changes alone do not
 prove a deployment or domain cutover.
@@ -48,7 +48,7 @@ to the canonical hostname, preserving paths and query strings. Keep that
 redirect when changing build or deployment settings so existing links continue
 to work.
 
-`build:cloudflare` installs Playwright Chromium and verifies it can launch before
+Both build commands install Playwright Chromium and verify it can launch before
 restoring the plugins pinned in `quartz.lock.json`, running an uncached
 TypeScript check and unit tests, and building Quartz. Workers Builds uses an
 unprivileged build user. On its Ubuntu 24.04 x64 image, the script uses APT's
@@ -63,12 +63,23 @@ Wrangler preview on a free loopback port, renders PDFs from that preview into
 `public/_Media/PDF/`, and adds missing PDF links to generated HTML. It then
 stops and restarts Wrangler on the same port so its asset snapshot contains
 the PDFs and updated pages before the full browser suite runs. It terminates
-its own preview process in a `finally` block. Any failed step exits nonzero,
-preventing Workers Builds from publishing that artifact. The script never
-calls `wrangler deploy`.
+its own preview process in a `finally` block. Any failed step exits nonzero.
+The script never calls `wrangler deploy`.
 
-Plugin restoration builds at most three independent plugins at once, then
-checks all results before generating the plugin index. Set
+Workers Builds runs `npm run build:deploy`, the same script with
+`--deploy-only`. It installs only Chromium's headless shell and runs every step
+above that shapes `public/`, plus the type check and unit tests, then checks
+that the index, 404 page and build receipt exist. It skips the full browser
+suite, which takes several minutes and changes no output. Any failed step
+still prevents Workers Builds from publishing. The browser suite runs in the
+**Blog site** GitHub Actions workflow on every pull request and on every push,
+including `main`; a red run on `main` is the signal to roll back.
+
+Plugin restoration fetches only each plugin's locked commit, falling back to
+a full clone if the host refuses a fetch by commit. Each plugin's `prepare`
+script runs during its locked `npm ci`; when that script is `npm run build`,
+the build is not repeated. At most three independent plugins build at once,
+and all results are checked before the plugin index is generated. Set
 `QUARTZ_PLUGIN_BUILD_CONCURRENCY` to an integer from 1 to 4 to tune a build
 environment without changing the pinned versions or dropping validation.
 
@@ -192,7 +203,8 @@ integrity hash; toolchain versions
 are recorded for provenance. Deploys do not run TeX or verify a local TeX
 installation.
 
-During `build:cloudflare`, `build-pdfs.mjs` validates the manifest using Node.
+During `build:cloudflare` or `build:deploy`, `build-pdfs.mjs` validates the
+manifest using Node.
 A fresh TeX PDF is copied to its public download path. Missing, stale or
 damaged TeX output produces a page-specific warning and a new browser PDF.
 Staleness never blocks publishing: Workers Builds and CI fall back and

@@ -27,13 +27,18 @@ export function buildPlugin(pluginDir, name) {
       : "npm install"
     // Git dependencies build their dist/ exports in prepare. Scope the override
     // to this install so a host-level ignore-scripts setting does not skip them.
-    execSync(installCommand, {
+    // Locked installs need no audit or funding report.
+    execSync(`${installCommand} --no-audit --no-fund`, {
       cwd: pluginDir,
       stdio: "ignore",
       env: { ...process.env, npm_config_ignore_scripts: "false" },
     })
-    console.log(styleText("cyan", `  → ${name}: building...`))
-    execSync("npm run build", { cwd: pluginDir, stdio: "ignore" })
+    // npm runs the package's own prepare script during the install above; when
+    // that script is exactly the build, running it again repeats identical work.
+    if (!prepareRunsBuild(pluginDir)) {
+      console.log(styleText("cyan", `  → ${name}: building...`))
+      execSync("npm run build", { cwd: pluginDir, stdio: "ignore" })
+    }
     // Remove devDependencies after build — they are no longer needed and their
     // presence can cause duplicate-singleton issues when a plugin ships its own
     // copy of a shared dependency (e.g. bases-page's ViewRegistry).
@@ -44,6 +49,15 @@ export function buildPlugin(pluginDir, name) {
     return true
   } catch (error) {
     console.log(styleText("red", `  ✗ ${name}: build failed`))
+    return false
+  }
+}
+
+export function prepareRunsBuild(pluginDir) {
+  try {
+    const { scripts } = JSON.parse(fs.readFileSync(path.join(pluginDir, "package.json"), "utf-8"))
+    return Boolean(scripts?.build) && scripts?.prepare === "npm run build"
+  } catch {
     return false
   }
 }
@@ -704,13 +718,13 @@ export async function handlePluginUpdate(names) {
 
     try {
       console.log(styleText("cyan", `→ Updating ${name}...`))
-      const fetchRef = entry.ref || ""
-      const resetTarget = entry.ref ? `origin/${entry.ref}` : "origin/HEAD"
-      execSync(`git fetch --depth 1 origin${fetchRef ? " " + fetchRef : ""}`, {
+      // Restored plugins hold only their locked commit and no remote-tracking
+      // refs, so reset to the fetched tip rather than origin/<ref>.
+      execFileSync("git", ["fetch", "--depth", "1", "origin", entry.ref || "HEAD"], {
         cwd: pluginDir,
         stdio: "ignore",
       })
-      execSync(`git reset --hard ${resetTarget}`, { cwd: pluginDir, stdio: "ignore" })
+      execFileSync("git", ["reset", "--hard", "FETCH_HEAD"], { cwd: pluginDir, stdio: "ignore" })
 
       const newCommit = getGitCommit(pluginDir)
       if (newCommit !== entry.commit) {
@@ -792,6 +806,39 @@ export async function handlePluginList() {
   }
 }
 
+/**
+ * Fetch only the locked commit. Restore needs the pinned tree, not the plugin's
+ * history; a host that refuses fetches by commit gets the former full clone.
+ * The pinned SHA is the identity check: `ref` is not consulted on this path.
+ */
+function cloneLockedCommit(entry, pluginDir) {
+  const git = (args) => execFileSync("git", args, { cwd: pluginDir, stdio: "ignore" })
+  try {
+    fs.mkdirSync(pluginDir, { recursive: true })
+    git(["init", "-q"])
+    git(["remote", "add", "origin", entry.resolved])
+    git(["fetch", "-q", "--depth", "1", "origin", entry.commit])
+    git(["checkout", "-q", "--detach", entry.commit])
+    return
+  } catch {
+    fs.rmSync(pluginDir, { recursive: true, force: true })
+  }
+  const branchArgs = entry.ref ? ["--branch", entry.ref] : []
+  try {
+    execFileSync("git", ["clone", ...branchArgs, "--", entry.resolved, pluginDir], {
+      stdio: "ignore",
+    })
+    execFileSync("git", ["checkout", "--detach", entry.commit], {
+      cwd: pluginDir,
+      stdio: "ignore",
+    })
+  } catch (error) {
+    // A later restore skips existing directories, so never leave a wrong commit.
+    fs.rmSync(pluginDir, { recursive: true, force: true })
+    throw error
+  }
+}
+
 export async function handlePluginRestore() {
   const lockfile = readLockfile()
   if (!lockfile) {
@@ -858,15 +905,8 @@ export async function handlePluginRestore() {
       console.log(
         styleText("cyan", `→ ${name}: cloning ${entry.resolved}@${entry.commit.slice(0, 7)}...`),
       )
-      const branchArgs = entry.ref ? ["--branch", entry.ref] : []
-      execFileSync("git", ["clone", ...branchArgs, "--", entry.resolved, pluginDir], {
-        stdio: "ignore",
-      })
       if (!/^[a-f\d]{40}$/i.test(entry.commit)) throw new Error("Invalid locked plugin commit")
-      execFileSync("git", ["checkout", "--detach", entry.commit], {
-        cwd: pluginDir,
-        stdio: "ignore",
-      })
+      cloneLockedCommit(entry, pluginDir)
       console.log(styleText("green", `✓ ${name} restored`))
       restoredPlugins.push({ name, pluginDir })
       installed++
