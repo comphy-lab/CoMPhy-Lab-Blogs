@@ -55,13 +55,12 @@ Use the vector identity: For any constant vector $\boldsymbol{c}$ and any scalar
 $$\boldsymbol{c} (\boldsymbol{c} \cdot \nabla f) = \nabla \cdot (\boldsymbol{c} \boldsymbol{c} \, f)$$
 
 Why? Use the product rule on the RHS:
-$$\nabla \cdot (\boldsymbol{c} \boldsymbol{c} \, f) = (\nabla \cdot \boldsymbol{c} \boldsymbol{c}) f + \boldsymbol{c} \boldsymbol{c} : \nabla f$$
+$$\nabla \cdot (\boldsymbol{c} \boldsymbol{c} \, f) = [\nabla \cdot (\boldsymbol{c} \boldsymbol{c})] f + (\boldsymbol{c} \boldsymbol{c}) \cdot \nabla f$$
 
 The first term vanishes (the divergence of a constant dyad is zero), so:
-$$\nabla \cdot (\boldsymbol{c} \boldsymbol{c} \, f) = \boldsymbol{c} \boldsymbol{c} : \nabla f = \boldsymbol{c}(\boldsymbol{c} \cdot \nabla f)$$
+$$\nabla \cdot (\boldsymbol{c} \boldsymbol{c} \, f) = (\boldsymbol{c} \boldsymbol{c}) \cdot \nabla f = \boldsymbol{c}(\boldsymbol{c} \cdot \nabla f)$$
 
-(Here $:$ denotes the double-dot product: $\boldsymbol{A} : \nabla f = A_{\alpha\beta} \partial_\beta f$ summed over $\alpha, \beta$.)
-
+(Here $\cdot$ denotes the tensor–vector contraction: $(\boldsymbol{A} \cdot \nabla f)_\alpha = A_{\alpha\beta} \partial_\beta f$, summed over $\beta$ with $\alpha$ left free.)
 Apply with $\boldsymbol{c} = \boldsymbol{v}_i$ and $f = \delta_i$:
 $$\boldsymbol{v}_i (\boldsymbol{v}_i \cdot \nabla \delta_i) = \nabla \cdot (\boldsymbol{v}_i \boldsymbol{v}_i \, \delta_i)$$
 

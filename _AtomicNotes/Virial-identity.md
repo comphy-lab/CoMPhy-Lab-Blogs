@@ -177,6 +177,6 @@ The virial identity is the mathematical machinery that takes us from discrete pa
 2. Use the key identity: $\delta_i - \delta_j = -\nabla \cdot \int \boldsymbol{r}_{ij} \delta(\cdots) ds$ (follows from FTC).
 3. Recognize as a divergence: $\sum_i \sum_{j \ne i} \boldsymbol{f}_{ij} \delta_i = -\nabla \cdot \boldsymbol{C}$.
 
-Each step is mathematically rigorous and physically motivated. No approximations until we ensemble-average.
+Each step is mathematically rigorous and physically motivated. No approximation is used in this identity; ensemble averaging of the linear balance is also exact when it commutes with the derivatives.
 
 ---
