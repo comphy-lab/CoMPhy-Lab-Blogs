@@ -28,7 +28,7 @@ export const partialPath = resolve(quartzRoot, "quartz/styles/themes/_ds-tokens.
 const LIGHT = ":root"
 const DARK = ':root[data-theme="dark"]'
 
-/** Yield [selector, body] for each top-level rule, skipping comments and at-rule blocks. */
+/** Yield [selector, body] for each top-level rule, skipping comments, strings and at-rule blocks. */
 function* topLevelRules(css) {
   let depth = 0
   let prelude = ""
@@ -41,6 +41,15 @@ function* topLevelRules(css) {
       continue
     }
     const ch = css[i]
+    if (ch === '"' || ch === "'") {
+      // Skip a quoted string, honouring backslash escapes, so braces inside
+      // values such as content: "{" never change the depth.
+      let j = i + 1
+      while (j < css.length && css[j] !== ch) j += css[j] === "\\" ? 2 : 1
+      if (depth === 0) prelude += css.slice(i, j + 1)
+      i = j
+      continue
+    }
     if (ch === "{") {
       if (depth === 0) bodyStart = i + 1
       else nested = true
