@@ -32,6 +32,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # No job pushes; the public origin is read anonymously.
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -88,6 +90,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # No job pushes; the public origin is read anonymously.
+          persist-credentials: false
       - name: Skip a superseded commit
         id: current
         run: |
