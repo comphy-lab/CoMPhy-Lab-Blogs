@@ -1,88 +1,14 @@
 // Shared layer for the design-variant themes.
 //
-// 1. CoMPhy Lab design tokens (github.com/comphy-lab/comphy-design-system,
-//    tokens.css) exposed as CSS custom properties. Quartz's own palette
-//    variables (--light, --secondary, ...) are set per variant in its
-//    quartz.config.yaml; these tokens carry everything else.
+// 1. CoMPhy Lab design tokens, generated from the vendored design-system
+//    tokens.css (see _ds-tokens.scss and scripts/sync-ds-tokens.mjs). Never
+//    redefine a token here. Quartz's own palette variables (--light,
+//    --secondary, ...) are set in quartz.config.yaml and point at these tokens.
 // 2. Readability fixes for the side rails (table of contents, backlinks,
 //    graph, explorer) that every variant shares.
 // 3. Grid for the "topbar" page frame.
 
-:root {
-  --c-brand-purple: #68236d;
-  --c-brand-blue: #0056b3;
-  --c-accent-coral: #cf4900;
-  --c-accent-coral-text: #c04400;
-  --c-accent-violet: #4c6ef5;
-  --c-accent-teal: #254c4a;
-  --c-accent-teal-fg: #ffffff;
-  --c-accent-teal-hover: #1d3c3a;
-  --hero-grad-1: #ff6b6b;
-  --hero-grad-2: #68236d;
-  --hero-grad-3: #4c6ef5;
-  --hero-grad-4: #2d1b69;
-
-  --c-paper: #f3efe8;
-  --c-paper-tint: #ebe5da;
-  --c-surface-strong: #fffdf9;
-  --c-surface-glass: rgba(255, 253, 249, 0.72);
-  --fg-strong: #0f0c08;
-  --fg-1: #1f1a15;
-  --fg-2: #625648;
-  --fg-3: #857867;
-  --c-border: rgba(15, 12, 8, 0.09);
-  --c-border-strong: rgba(15, 12, 8, 0.18);
-  --glass-header: rgba(104, 35, 109, 0.08);
-  --c-eyebrow: #68236d;
-  --c-link: #0056b3;
-
-  --r-xs: 6px;
-  --r-sm: 12px;
-  --r-md: 18px;
-  --r-lg: 28px;
-  --r-pill: 999px;
-  --shadow-sm: 0 1px 2px rgba(15, 12, 8, 0.04), 0 1px 3px rgba(15, 12, 8, 0.06);
-  --shadow-md: 0 4px 10px rgba(15, 12, 8, 0.06), 0 2px 4px rgba(15, 12, 8, 0.04);
-  --shadow-soft: 0 12px 40px rgba(15, 12, 8, 0.06), 0 4px 12px rgba(15, 12, 8, 0.04);
-  --t-track-wide: 0.08em;
-  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
-  --dur-fast: 160ms;
-  --dur: 220ms;
-}
-
-:root[saved-theme="dark"] {
-  --c-paper: #12100d;
-  --c-paper-tint: #1a1713;
-  --c-surface-strong: #1c1915;
-  --c-surface-glass: rgba(28, 25, 21, 0.72);
-  --fg-strong: #f8f4ec;
-  --fg-1: #e6dfd0;
-  --fg-2: #9a8e7d;
-  --fg-3: #6e6455;
-  --c-border: rgba(248, 244, 236, 0.08);
-  --c-border-strong: rgba(248, 244, 236, 0.16);
-  --glass-header: rgba(104, 35, 109, 0.22);
-  --c-accent-teal: #6ac2bd;
-  --c-accent-teal-fg: #0f1c1b;
-  --c-accent-teal-hover: #88d2ce;
-  // Coral as text in dark mode: the fill's hue lifted until it clears WCAG AA
-  // (>= 6.0:1 on every dark surface). The fill itself is unchanged.
-  // Source: comphy-lab/comphy-design-system d94af97.
-  --c-accent-coral-text: #ff6714;
-  --c-eyebrow: #c09bc4;
-  --c-link: #8fb8ff;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.45);
-  --shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.5);
-
-  // Hero gradient as type. Lift every stop so clipped display titles stay
-  // readable on --c-paper (#12100d). Light-theme --hero-grad-* are unchanged.
-  // Source: comphy-lab/comphy-design-system PR #3 (0d70847).
-  --hero-grad-1: #ff8a8a;
-  --hero-grad-2: #d99adc;
-  --hero-grad-3: #8aa0ff;
-  --hero-grad-4: #9b8cff;
-}
+@use "./ds-tokens";
 
 // ---------------------------------------------------------------------------
 // Eyebrow: the design system's uppercase, tracked, purple section label.
@@ -279,16 +205,41 @@ ul.toc-content.overflow {
   }
 }
 
-// Search button: quieter, pill-shaped.
+// Search button: the design-system button (.btn in tokens.css), a teal pill
+// with the --c-btn-fg label and icon. The label inherits the button colour.
 .search > .search-button {
-  border: 1px solid var(--c-border-strong);
+  border: 1px solid var(--c-accent-teal);
   border-radius: var(--r-pill);
-  background: var(--c-surface-strong);
+  background: var(--c-accent-teal);
+  color: var(--c-btn-fg);
   height: 2.1rem;
+  transition:
+    background var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
   & > p {
-    color: var(--fg-3);
+    color: inherit;
     font-size: 0.875rem;
+    font-weight: 600;
   }
+  & svg .search-path {
+    stroke: currentColor;
+  }
+  &:hover {
+    background: var(--c-accent-teal-hover);
+    border-color: var(--c-accent-teal-hover);
+  }
+}
+
+// Search matches and selected text are marks, not links, so they never take
+// the link teal (Quartz tints both with --tertiary, now the teal hover).
+// base.scss loads after this file, so the selection rule is scoped to :root
+// to outrank its bare ::selection.
+.search > .search-container > .search-space > .search-layout .highlight {
+  background: var(--textHighlight);
+}
+:root ::selection {
+  background: var(--textHighlight);
+  color: var(--fg-strong);
 }
 
 .darkmode,
@@ -303,9 +254,13 @@ ul.toc-content.overflow {
   @extend %eyebrow;
   gap: 0.35rem;
   & .breadcrumb-element {
+    // Breadcrumbs keep the eyebrow type but are links, so they are teal.
     & a {
-      color: var(--c-eyebrow);
+      color: var(--c-accent-teal);
       font-weight: 600;
+      &:hover {
+        color: var(--c-accent-teal-hover);
+      }
     }
     & p {
       margin: 0 0.15rem 0 0.35rem;
@@ -328,9 +283,10 @@ ul.toc-content.overflow {
     align-items: center;
     padding: 0.15rem 0.65rem;
     border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--c-brand-purple) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--c-brand-purple) 22%, transparent);
-    color: var(--c-eyebrow);
+    // Tags are links: a teal chip, not the purple brand chip.
+    background: color-mix(in srgb, var(--c-accent-teal) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--c-accent-teal) 22%, transparent);
+    color: var(--c-accent-teal);
     font-size: 0.78rem;
     font-weight: 500;
     letter-spacing: 0.02em;
@@ -338,6 +294,10 @@ ul.toc-content.overflow {
       content: "#";
       opacity: 0.6;
       margin-right: 0.1em;
+    }
+    &:hover {
+      color: var(--c-accent-teal-hover);
+      border-color: var(--c-accent-teal-hover);
     }
   }
 }
@@ -388,7 +348,10 @@ footer {
   opacity: 1;
   font-size: 0.8rem;
   & a {
-    color: var(--fg-2);
+    color: var(--c-accent-teal);
+    &:hover {
+      color: var(--c-accent-teal-hover);
+    }
   }
 }
 

@@ -46,26 +46,30 @@ configuration:
       header: Fraunces
       body: IBM Plex Sans
       code: IBM Plex Mono
+    # Quartz's palette points at the design-system tokens (themes/_ds-tokens.scss),
+    # which carry the light and dark values. Teal is the only link colour:
+    # secondary is the link, tertiary its hover. lightgray and textHighlight
+    # have no design-system token yet and keep their literal values.
     colors:
       lightMode:
-        light: "#f3efe8"
+        light: var(--c-paper)
         lightgray: "#e3ddd2"
-        gray: "#857867"
-        darkgray: "#1f1a15"
-        dark: "#0f0c08"
-        secondary: "#254c4a"
-        tertiary: "#0056b3"
-        highlight: rgba(37, 76, 74, 0.10)
+        gray: var(--fg-3)
+        darkgray: var(--fg-1)
+        dark: var(--fg-strong)
+        secondary: var(--c-accent-teal)
+        tertiary: var(--c-accent-teal-hover)
+        highlight: color-mix(in srgb, var(--c-accent-teal) 10%, transparent)
         textHighlight: "#ffcf5c88"
       darkMode:
-        light: "#12100d"
+        light: var(--c-paper)
         lightgray: "#2a251f"
-        gray: "#6e6455"
-        darkgray: "#e6dfd0"
-        dark: "#f8f4ec"
-        secondary: "#6ac2bd"
-        tertiary: "#8fb8ff"
-        highlight: rgba(106, 194, 189, 0.14)
+        gray: var(--fg-3)
+        darkgray: var(--fg-1)
+        dark: var(--fg-strong)
+        secondary: var(--c-accent-teal)
+        tertiary: var(--c-accent-teal-hover)
+        highlight: color-mix(in srgb, var(--c-accent-teal) 14%, transparent)
         textHighlight: "#ffcf5c55"
 plugins:
   - source: github:quartz-community/created-modified-date

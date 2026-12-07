@@ -1,0 +1,4 @@
+# Byte-identical copy of comphy-design-system tokens.css, and the partial
+# generated from it by scripts/sync-ds-tokens.mjs. Never reformat either.
+quartz/styles/vendor/comphy-design-system/tokens.css
+quartz/styles/themes/_ds-tokens.scss
