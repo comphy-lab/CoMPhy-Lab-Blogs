@@ -28,14 +28,45 @@ export const partialPath = resolve(quartzRoot, "quartz/styles/themes/_ds-tokens.
 const LIGHT = ":root"
 const DARK = ':root[data-theme="dark"]'
 
+/** Yield [selector, body] for each top-level rule, skipping comments and at-rule blocks. */
+function* topLevelRules(css) {
+  let depth = 0
+  let prelude = ""
+  let bodyStart = -1
+  let nested = false
+  for (let i = 0; i < css.length; i++) {
+    if (css.startsWith("/*", i)) {
+      const end = css.indexOf("*/", i + 2)
+      i = end === -1 ? css.length : end + 1
+      continue
+    }
+    const ch = css[i]
+    if (ch === "{") {
+      if (depth === 0) bodyStart = i + 1
+      else nested = true
+      depth++
+    } else if (ch === "}") {
+      depth--
+      if (depth < 0) throw new Error("unbalanced braces in tokens.css")
+      if (depth === 0) {
+        // A block that contains braces is an at-rule (e.g. @media); its inner
+        // rules are not top-level and are never selected.
+        if (!nested) yield [prelude.trim(), css.slice(bodyStart, i)]
+        prelude = ""
+        nested = false
+      }
+    } else if (depth === 0) {
+      prelude = ch === ";" ? "" : prelude + ch
+    }
+  }
+  if (depth !== 0) throw new Error("unbalanced braces in tokens.css")
+}
+
 /** Return the body of the single top-level rule whose selector is exactly `selector`. */
 function blockBody(css, selector) {
   const bodies = []
-  // A flat rule that starts the file or follows a closing brace, after any
-  // comments. Nested at-rule blocks never match, so their inner rules are skipped.
-  const rule = /(?<=^|\})\s*((?:\/\*[\s\S]*?\*\/\s*)*)([^{}]+?)\s*\{([^{}]*)\}/g
-  for (const match of css.matchAll(rule)) {
-    if (match[2].trim() === selector) bodies.push(match[3])
+  for (const [sel, body] of topLevelRules(css)) {
+    if (sel === selector) bodies.push(body)
   }
   if (bodies.length !== 1) {
     throw new Error(`expected one "${selector}" block in tokens.css, found ${bodies.length}`)
@@ -71,8 +102,11 @@ export function renderPartial(css) {
 function main(args) {
   const check = args.includes("--check")
   const source = args.find((arg) => !arg.startsWith("--"))
-  if (source) writeFileSync(vendoredPath, readFileSync(resolve(source)))
-  const expected = renderPartial(readFileSync(vendoredPath, "utf8"))
+  // Render a new source before touching any file, so a rejected source leaves
+  // both the vendored copy and the partial unchanged.
+  const css = readFileSync(source ? resolve(source) : vendoredPath, "utf8")
+  const expected = renderPartial(css)
+  if (source && !check) writeFileSync(vendoredPath, css)
   if (check) {
     let actual = ""
     try {

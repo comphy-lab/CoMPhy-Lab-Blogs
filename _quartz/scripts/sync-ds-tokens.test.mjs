@@ -25,6 +25,15 @@ test("a stray element style inside a token block is rejected", () => {
   assert.throws(() => renderPartial(css), /unexpected declaration/)
 })
 
+test("token blocks nested inside an at-rule are ignored", () => {
+  const css =
+    ':root { --a: 1; }\n:root[data-theme="dark"] { --a: 2; }\n' +
+    "@media print { .marker {} :root { --print: 1; } }\n"
+  const partial = renderPartial(css)
+  assert.doesNotMatch(partial, /--print/)
+  assert.match(partial, /^:root \{ --a: 1; \}$/m)
+})
+
 test("links and buttons get the teal and button tokens in both themes", () => {
   const partial = renderPartial(vendored)
   const dark = partial.slice(partial.indexOf(':root[saved-theme="dark"]'))
