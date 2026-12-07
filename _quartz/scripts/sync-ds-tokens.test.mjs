@@ -35,11 +35,16 @@ test("token blocks nested inside an at-rule are ignored", () => {
 })
 
 test("braces inside CSS strings do not change the nesting depth", () => {
-  const css =
-    ':root { --a: 1; }\n:root[data-theme="dark"] { --a: 2; }\n' +
-    ".marker::before { content: \"{\"; }\n.other::after { content: '\\'}'; }\n"
-  const partial = renderPartial(css)
-  assert.match(partial, /^:root\[saved-theme="dark"\] \{ --a: 2; \}$/m)
+  for (const rule of ['.marker::before { content: "{"; }', ".other::after { content: '\\'}'; }"]) {
+    for (const css of [
+      `${rule}\n:root { --a: 1; }\n:root[data-theme="dark"] { --a: 2; }\n`,
+      `:root { --a: 1; }\n:root[data-theme="dark"] { --a: 2; }\n${rule}\n`,
+    ]) {
+      const partial = renderPartial(css)
+      assert.match(partial, /^:root \{ --a: 1; \}$/m, css)
+      assert.match(partial, /^:root\[saved-theme="dark"\] \{ --a: 2; \}$/m, css)
+    }
+  }
 })
 
 test("links and buttons get the teal and button tokens in both themes", () => {
