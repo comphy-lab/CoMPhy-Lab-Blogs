@@ -92,7 +92,7 @@
     "rfdc": "^1.4.1",
     "satori": "^0.19.1",
     "serve-handler": "^6.1.6",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "source-map-support": "^0.5.21",
     "to-vfile": "^8.0.0",
     "toml": "^3.0.0",
@@ -119,6 +119,6 @@
     "prettier": "^3.8.1",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
-    "wrangler": "^4.131.1"
+    "wrangler": "^4.177.0"
   }
 }
