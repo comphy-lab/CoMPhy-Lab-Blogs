@@ -16,11 +16,13 @@ const repoRoot = resolve(quartzRoot, "..")
 const bin = (name) => resolve(quartzRoot, "node_modules", ".bin", name)
 const npm = process.platform === "win32" ? "npm.cmd" : "npm"
 const isUnix = process.platform !== "win32"
-// --deploy-only is the Workers Builds command: it produces the same public/
-// output (pages, PDFs, download links, build receipt) and keeps the fast type
-// check and unit tests, but leaves the full browser suite to the Blog site
-// GitHub Actions workflow, which runs this script without the flag on every
-// push (main included) and pull request.
+// --deploy-only is the production build, run by the Blog deploy workflow
+// (formerly by Workers Builds; its WORKERS_CI branches below are kept so that
+// trigger can be restored for rollback). It produces the same public/ output
+// (pages, PDFs, download links, build receipt) and keeps the fast type check
+// and unit tests, but leaves the full browser suite to the Blog site GitHub
+// Actions workflow, which runs this script without the flag on every push
+// (main included) and pull request.
 const cliArgs = process.argv.slice(2)
 for (const arg of cliArgs) {
   if (arg !== "--deploy-only") throw new Error(`Unknown option: ${arg}`)
@@ -275,10 +277,10 @@ try {
         throw new Error(`Generated site is missing public/${file}`)
     }
     console.log(
-      "\n[build:deploy] site and PDFs built for Workers Builds upload; the browser suite runs in GitHub Actions",
+      "\n[build:deploy] site and PDFs built for upload; the browser suite runs in the Blog site workflow",
     )
   } else {
-    console.log("\n[build:cloudflare] verified site is ready for Workers Builds upload")
+    console.log("\n[build:cloudflare] verified site is ready for upload")
   }
 } catch (error) {
   console.error(`[${buildName}] ${error.message}`)

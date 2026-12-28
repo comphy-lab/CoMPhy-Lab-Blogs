@@ -30,13 +30,41 @@ publish then typesets changed lecture notes and talks (see below), passes
 
 ## Production build
 
-The `comphy-blogs` Cloudflare Worker serves Quartz's static assets. Configure
-native Cloudflare Workers Builds against this repository with Node 22, root
-directory `_quartz`, dependency installation `npm ci`, build command
-`npm run build:deploy`, and output directory `public` as declared by
-`wrangler.jsonc`. A push to `main` is the production build trigger. The Worker
-and its domain are Cloudflare configuration; repository changes alone do not
-prove a deployment or domain cutover.
+The `comphy-blogs` Cloudflare Worker serves Quartz's static assets. The
+**Blog deploy** GitHub Actions workflow (`.github/workflows/deploy.yml`) is the
+production publisher. On a push to `main`, or a manual run on `main`, it
+installs with `npm ci` on Node 22, runs `npm run build:deploy` in `_quartz`,
+and then runs `npm run deploy`, which uploads `public/` as declared by
+`wrangler.jsonc`. The account ID is pinned in `wrangler.jsonc`. On a pull
+request a separate job runs the same build and `wrangler deploy --dry-run`
+without an environment or credentials. The Worker and its domain are
+Cloudflare configuration; repository changes alone do not prove a deployment
+or domain cutover.
+
+The deploy job runs in the `production` GitHub environment. Before the first
+deploy, create that environment (repository **Settings → Environments**),
+limit its deployment branches to `main`, and store `CLOUDFLARE_API_TOKEN` there
+as an environment secret, not as a repository or organisation secret, so a
+pull-request job cannot read it. Without the secret the deploy step fails at
+Wrangler authentication and nothing is published.
+
+Production runs wait in one queue (`queue: max`) and never cancel one another,
+so an upload is not cut off and a delayed older run cannot displace the newest
+push. A queued run whose commit is no longer `origin/main` stops at its first
+step without building; `npm run deploy` checks again just before Wrangler. The
+build and the upload have separate time limits; the upload's covers
+Cloudflare's one-hour asset-upload session. To redeploy the current `main`,
+start a manual run on `main`.
+
+Cloudflare Workers Builds previously ran the same build command; its Git
+trigger must stay disconnected so `main` is not deployed twice. To return to
+Workers Builds, first disable the **Blog deploy** workflow in GitHub Actions.
+Disabling does not stop runs already started, so cancel any queued run and
+wait until no **Blog deploy** run is queued or in progress; then reconnect the
+Workers Builds trigger with build command `npm run build:deploy` and root
+`_quartz`. The script keeps its Workers Builds paths for this purpose. To
+restore an earlier site without changing publishers, roll the `comphy-blogs`
+Worker back to a previous version in Cloudflare.
 
 ### Canonical domain and redirects
 
@@ -50,8 +78,8 @@ to work.
 
 Both build commands install Playwright Chromium and verify it can launch before
 restoring the plugins pinned in `quartz.lock.json`, running an uncached
-TypeScript check and unit tests, and building Quartz. Workers Builds uses an
-unprivileged build user. On its Ubuntu 24.04 x64 image, the script uses APT's
+TypeScript check and unit tests, and building Quartz. Workers Builds, kept as
+the rollback publisher, uses an unprivileged build user. On its Ubuntu 24.04 x64 image, the script uses APT's
 signed package indexes and dependency resolver to download missing Chromium
 runtime packages into `.quartz-cache/browser-runtime`, then extracts them
 without installing packages or changing the system. Only browser processes
@@ -66,12 +94,12 @@ the PDFs and updated pages before the full browser suite runs. It terminates
 its own preview process in a `finally` block. Any failed step exits nonzero.
 The script never calls `wrangler deploy`.
 
-Workers Builds runs `npm run build:deploy`, the same script with
+The production build is `npm run build:deploy`, the same script with
 `--deploy-only`. It installs only Chromium's headless shell and runs every step
 above that shapes `public/`, plus the type check and unit tests, then checks
 that the index, 404 page and build receipt exist. It skips the full browser
 suite, which takes several minutes and changes no output. Any failed step
-still prevents Workers Builds from publishing. The browser suite runs in the
+still prevents the deploy step from publishing. The browser suite runs in the
 **Blog site** GitHub Actions workflow on every pull request and on every push,
 including `main`; a red run on `main` is the signal to roll back.
 
@@ -108,7 +136,7 @@ npm run build:cloudflare
 
 The **Blog site** GitHub Actions workflow separately verifies pushes and pull
 requests and retains browser/site artifacts for review. It does not deploy.
-Use Cloudflare's build and deployment receipt plus a live check of
+Use the **Blog deploy** run log and Cloudflare's deployment receipt plus a live check of
 `blogs.comphy-lab.org` to confirm production, including the expected commit,
 published routes, graph assets, PDF downloads, and the 404 response. Keep the
 previous Worker version available for rollback if a live check fails.
@@ -207,9 +235,10 @@ During `build:cloudflare` or `build:deploy`, `build-pdfs.mjs` validates the
 manifest using Node.
 A fresh TeX PDF is copied to its public download path. Missing, stale or
 damaged TeX output produces a page-specific warning and a new browser PDF.
-Staleness never blocks publishing: Workers Builds and CI fall back and
-continue. The report is `output/tex-pdf-status.json`, with a non-blocking
-GitHub step summary in CI. A local `npm run build:cloudflare` fails instead
+Staleness never blocks a build in GitHub Actions or Workers Builds: both fall
+back and continue. The report is `output/tex-pdf-status.json`, with a non-blocking
+GitHub step summary in CI. Run locally, `npm run build:cloudflare` and
+`npm run build:deploy` both fail instead
 when a page with a manifest entry falls back, an entry's note has moved or
 gone, or the manifest is missing or unusable. Editing a note, or adding, renaming or
 removing any vault file, causes this until `npm run build:tex-pdfs` is rerun. Set `ALLOW_STALE_TEX_PDFS=1` to accept

@@ -99,9 +99,10 @@ or generated PDFs. See `docs/publishing.md` for dependencies and freshness.
 ## Publishing Workflow
 
 Content is edited as public-safe Markdown in Obsidian and versioned in Git.
-Quartz builds the site from `publish: true` pages; Cloudflare Workers Builds is
-the only production publisher for `blogs.comphy-lab.org` after the cutover.
-GitHub Actions verifies pushes and pull requests but does not deploy. Follow
+Quartz builds the site from `publish: true` pages; the **Blog deploy** GitHub
+Actions workflow is the only production publisher for `blogs.comphy-lab.org`,
+uploading with Wrangler to the `comphy-blogs` Worker. The **Blog site**
+workflow verifies pushes and pull requests but does not deploy. Follow
 [`docs/publishing.md`](docs/publishing.md) for the build and cutover contract.
 Markdown task lists are not a private operations tracker.
 The separate `npm run deploy` command refuses a dirty or stale build before
